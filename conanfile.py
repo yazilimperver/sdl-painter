@@ -31,6 +31,8 @@ class SDLPainterConan(ConanFile):
         "CMakeLists.txt", "cmake/*", "include/*", "src/*", "examples/*", "tests/*", "LICENSE",
         # ImageLoadFile.LoadsProjectLogo testi kok dizindeki logoyu okuyor.
         "sdl-logo-small.png",
+        # Bağımsız projeler; kök build ve paket bunları kullanmaz.
+        "!examples/integrations/*",
     )
 
     options = {

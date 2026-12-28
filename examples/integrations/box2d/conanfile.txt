@@ -1,0 +1,13 @@
+[requires]
+sdl_painter/1.5.1
+box2d/3.1.1
+
+[test_requires]
+gtest/1.15.0
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[layout]
+cmake_layout
