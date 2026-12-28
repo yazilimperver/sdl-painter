@@ -39,6 +39,10 @@ void DebugDraw::Draw(const World& world, sp::Painter& painter,
     static_cast<DebugDraw*>(context)->DrawSolidPolygon(
         transform, {vertices, static_cast<std::size_t>(count)}, radius, color);
   };
+  draw.DrawCircleFcn = [](b2Vec2 center, float radius, b2HexColor color,
+                          void* context) {
+    static_cast<DebugDraw*>(context)->DrawCircle(center, radius, color);
+  };
   draw.DrawSolidCircleFcn = [](b2Transform transform, float radius,
                                b2HexColor color, void* context) {
     static_cast<DebugDraw*>(context)->DrawSolidCircle(transform, radius, color);
@@ -103,6 +107,13 @@ void DebugDraw::DrawSolidPolygon(b2Transform transform,
   mPainter->FillPolygon(mPoints);
   mPainter->SetPen(sp::Pen(edge, 1.0F));
   mPainter->DrawPolygon(mPoints);
+}
+
+// İçi boş daire; menteşelerin yeri böyle gelir.
+void DebugDraw::DrawCircle(b2Vec2 center, float radius, b2HexColor color) {
+  mPainter->SetPen(sp::Pen(ToColor(color), 1.0F));
+  mPainter->DrawCircle(mCamera->WorldToScreen(center),
+                       mCamera->ToPixels(radius));
 }
 
 void DebugDraw::DrawSolidCircle(b2Transform transform, float radius,

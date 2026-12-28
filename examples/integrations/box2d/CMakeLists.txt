@@ -22,17 +22,21 @@ endfunction()
 add_library(box2d_common STATIC
   common/body.cpp
   common/debug_draw.cpp
+  common/demo_app.cpp
+  common/joint.cpp
+  common/mouse_dragger.cpp
+  common/scene_app.cpp
   common/system_font.cpp
   common/world.cpp)
 box2d_set_options(box2d_common)
 target_include_directories(box2d_common PUBLIC common)
-target_link_libraries(box2d_common PUBLIC box2d::box2d sdl_painter::sdl_painter)
+target_link_libraries(box2d_common PUBLIC box2d::box2d sdl_painter::app)
 
 # Bir örnek uygulama ekler: box2d_add_example(<ad> <kaynaklar...>)
 function(box2d_add_example name)
   add_executable(${name} ${ARGN})
   box2d_set_options(${name})
-  target_link_libraries(${name} PRIVATE box2d_common sdl_painter::app)
+  target_link_libraries(${name} PRIVATE box2d_common)
   # Windows: bağlanılan DLL'leri exe'nin yanına kopyala. Varsayılan statik
   # paketlerde liste boştur, bir şey kopyalanmaz.
   if(WIN32)
@@ -45,6 +49,7 @@ endfunction()
 
 box2d_add_example(01_hello_world 01_hello_world.cpp)
 box2d_add_example(02_shapes 02_shapes.cpp)
+box2d_add_example(03_joints 03_joints.cpp)
 
 # Birim testleri: pencere açmaz, CTest ile koşar.
 enable_testing()
@@ -53,6 +58,8 @@ add_executable(box2d_tests
   tests/camera_test.cpp
   tests/debug_draw_test.cpp
   tests/interpolation_test.cpp
+  tests/joint_test.cpp
+  tests/mouse_dragger_test.cpp
   tests/scene_test.cpp
   tests/world_test.cpp)
 box2d_set_options(box2d_tests)

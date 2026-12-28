@@ -3,6 +3,7 @@
 #include <sdl_painter/app/events.h>
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "camera.h"
@@ -44,6 +45,14 @@ class Scene {
   virtual bool OnKey(sdl_painter::Key key) {
     (void)key;
     return false;
+  }
+
+  /// @brief Tuş bırakıldı. Basılı tutma takip eden sahneler için.
+  virtual void OnKeyUp(sdl_painter::Key key) { (void)key; }
+
+  /// @brief Kameranın izleyeceği nokta; boşsa kamera serbest.
+  [[nodiscard]] virtual std::optional<b2Vec2> CameraTarget() const {
+    return std::nullopt;
   }
 
   /// @brief Simülasyonu bir adım ilerletir: önce @ref Update, sonra dünya.

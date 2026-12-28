@@ -1,37 +1,25 @@
 // Box2D + SDLPainter dizisi, örnek 02: şekiller.
-// Bölüm 5: sahne yapısı, bütün şekil tipleri ve zincir arazi. Çizimi baştan
-// sona Box2D'nin debug draw'u yapar (Bölüm 4'teki adaptör).
-#include <sdl_painter/app/application.h>
-#include <sdl_painter/font.h>
-
+// Bölüm 5: bütün şekil tipleri, zincir arazi ve uyku. Pencere, tuşlar ve
+// çizim SceneApp'te (Bölüm 6).
 #include <array>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <format>
 #include <initializer_list>
-#include <memory>
 #include <numbers>
 #include <optional>
 #include <random>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "body.h"
 #include "camera.h"
-#include "debug_draw.h"
 #include "scene.h"
-#include "system_font.h"
+#include "scene_app.h"
 #include "world.h"
 
 namespace sp = sdl_painter;
 
 namespace {
-
-constexpr sp::Color kBackground{24, 26, 33, 255};
-constexpr sp::Color kHudText{220, 224, 232, 255};
 
 /// @brief Sırayla farklı tipte, rastgele boyutlu gövde bırakır.
 ///
@@ -162,13 +150,7 @@ class ShapesScene final : public sp_box2d::Scene {
   // Zeminin kenarından düşen gövdeleri siler; yoksa sonsuza dek düşerlerdi.
   void Update(float time_step) override {
     (void)time_step;
-    for (sp_box2d::Body& body : mDropped) {
-      if (body.Position().y < kKillHeight) {
-        body.Destroy();  // Tutamağı da null yapar.
-      }
-    }
-    std::erase_if(mDropped,
-                  [](const sp_box2d::Body& body) { return !body.IsValid(); });
+    sp_box2d::RemoveBodiesBelow(mDropped, kKillHeight);
   }
 
  private:
@@ -283,149 +265,16 @@ class RainScene final : public sp_box2d::Scene {
   bool mRaining{true};
 };
 
-class ShapesApp final : public sp::Application {
- public:
-  using Application::Application;
-
- protected:
-  bool OnInit() override {
-    if (const std::optional<std::string> path = sp_box2d::FindSystemFont()) {
-      auto font = std::make_shared<sp::Font>(*path, 16);
-      if (font->IsValid()) {
-        mFont = std::move(font);
-      }
-    }
-    LoadScene(0);
-    return true;
-  }
-
-  void OnUpdate(float dt) override {
-    if (!mPaused) {
-      mScene->Step(dt);
-    }
-  }
-
-  // Ara değer yok: debug draw her zaman son fizik halini çizer. 60 Hz'de
-  // sabit adım ve vsync ile bu örnekte gözle görülür bir titreme olmaz.
-  void OnRender(sp::Painter& painter) override {
-    mCamera.SetViewport(static_cast<float>(Width()),
-                        static_cast<float>(Height()));
-    painter.Clear(kBackground);
-    mDebugDraw.Draw(mScene->GetWorld(), painter, mCamera, mOptions);
-    DrawHud(painter);
-  }
-
-  void OnMouseWheel(const sp::MouseWheelEvent& event) override {
-    mCamera.ZoomAt({event.mouse_x, event.mouse_y}, std::pow(1.1F, event.dy));
-  }
-
-  void OnMouseButtonDown(const sp::MouseButtonEvent& event) override {
-    if (event.button == sp::MouseButton::kRight) {
-      mPanning = true;
-    }
-  }
-
-  void OnMouseButtonUp(const sp::MouseButtonEvent& event) override {
-    if (event.button == sp::MouseButton::kRight) {
-      mPanning = false;
-    }
-  }
-
-  void OnMouseMove(const sp::MouseMoveEvent& event) override {
-    if (mPanning) {
-      mCamera.Pan(event.dx, event.dy);
-    }
-  }
-
-  void OnKeyDown(const sp::KeyEvent& event) override {
-    if (event.repeat) {
-      return;  // Basılı tutulan tuş aç/kapa ayarlarını sürekli çevirmesin.
-    }
-    if (mScene->OnKey(event.key)) {
-      return;  // Sahne işledi.
-    }
-    switch (event.key) {
-      case sp::Key::kEscape:
-        Quit();
-        break;
-      case sp::Key::k1:
-        LoadScene(0);
-        break;
-      case sp::Key::k2:
-        LoadScene(1);
-        break;
-      case sp::Key::k3:
-        LoadScene(2);
-        break;
-      case sp::Key::kR:
-        LoadScene(mSceneIndex);
-        break;
-      case sp::Key::kP:
-        mPaused = !mPaused;
-        break;
-      case sp::Key::kB:
-        mOptions.bounds = !mOptions.bounds;
-        break;
-      case sp::Key::kC:
-        mOptions.contacts = !mOptions.contacts;
-        break;
-      default:
-        break;
-    }
-  }
-
- private:
-  // Sahne listesi: her eleman bir sahne kuran fonksiyon. Yeni sahne eklemek
-  // için sınıfı yazıp buraya bir satır eklemek yeter.
-  static constexpr std::array<sp_box2d::SceneFactory, 3> kScenes{
-      &sp_box2d::MakeScene<ShapesScene>, &sp_box2d::MakeScene<TerrainScene>,
-      &sp_box2d::MakeScene<RainScene>};
-
-  void LoadScene(std::size_t index) {
-    mSceneIndex = index;
-    // Atamayla eski sahne, dünyası ve bütün gövdeleriyle birlikte silinir.
-    mScene = kScenes[index]();
-    mCamera = mScene->InitialCamera();
-  }
-
-  void DrawHud(sp::Painter& painter) const {
-    if (!mFont) {
-      return;
-    }
-    const b2Counters counters = b2World_GetCounters(mScene->GetWorld().Id());
-    const std::string text = std::format(
-        "{}/{} {}   Gövde: {}   Temas: {}   {:.0f} FPS{}\n"
-        "{}\n"
-        "1/2/3: sahne   R: yeniden kur   P: duraklat   B: AABB ({})"
-        "   C: temaslar ({})",
-        mSceneIndex + 1, kScenes.size(), mScene->Name(), counters.bodyCount,
-        counters.contactCount, Fps(), mPaused ? "   DURAKLATILDI" : "",
-        mScene->Help(), mOptions.bounds ? "açık" : "kapalı",
-        mOptions.contacts ? "açık" : "kapalı");
-    painter.SetFont(mFont);
-    painter.SetPen(sp::Pen(kHudText));
-    painter.DrawText(12.0F, 24.0F, text);
-  }
-
-  std::unique_ptr<sp_box2d::Scene> mScene;
-  std::size_t mSceneIndex{0};
-  sp_box2d::DebugDraw mDebugDraw;
-  sp_box2d::DebugDrawOptions mOptions;
-  sp_box2d::Camera mCamera;
-  std::shared_ptr<sp::Font> mFont;
-  bool mPanning{false};
-  bool mPaused{false};
-};
+// Sahne listesi: her eleman bir sahne kuran fonksiyon. Yeni sahne eklemek
+// için sınıfı yazıp buraya bir satır eklemek yeter.
+constexpr std::array<sp_box2d::SceneFactory, 3> kScenes{
+    &sp_box2d::MakeScene<ShapesScene>, &sp_box2d::MakeScene<TerrainScene>,
+    &sp_box2d::MakeScene<RainScene>};
 
 }  // namespace
 
 int main() {
-  sp::AppConfig config;
-  config.title = "Box2D + SDLPainter: 02 shapes";
-  config.width = 1280;
-  config.height = 720;
-  config.timing = sp::TimingMode::kFixed;
-  config.fixed_update_hz = 60;
-  ShapesApp app(config);
+  sp_box2d::SceneApp app(
+      sp_box2d::MakeDemoConfig("Box2D + SDLPainter: 02 shapes"), kScenes);
   return app.Run();
 }

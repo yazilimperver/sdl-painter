@@ -63,6 +63,7 @@ class DebugDraw {
   void DrawPolygon(std::span<const b2Vec2> vertices, b2HexColor color);
   void DrawSolidPolygon(b2Transform transform, std::span<const b2Vec2> vertices,
                         float radius, b2HexColor color);
+  void DrawCircle(b2Vec2 center, float radius, b2HexColor color);
   void DrawSolidCircle(b2Transform transform, float radius, b2HexColor color);
   void DrawSolidCapsule(b2Vec2 p1, b2Vec2 p2, float radius, b2HexColor color);
   void DrawSegment(b2Vec2 p1, b2Vec2 p2, b2HexColor color);

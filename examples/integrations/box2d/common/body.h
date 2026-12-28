@@ -3,6 +3,7 @@
 #include <box2d/box2d.h>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "world.h"
 
@@ -142,6 +143,15 @@ Body CreateSegment(World& world, const SegmentSpec& spec);
 /// @brief Statik bir gövdeye zincir ekler.
 /// @return 4'ten az nokta verilirse boş tutamak; gövde oluşturulmaz.
 Body CreateChain(World& world, const ChainSpec& spec);
+
+/// @brief @p point'i içeren bir dinamik gövde bulur (şeklin kendisiyle sınanır,
+///        AABB'siyle değil).
+[[nodiscard]] std::optional<Body> FindDynamicBodyAt(const World& world,
+                                                    b2Vec2 point);
+
+/// @brief @p height yüksekliğinin altına düşen gövdeleri dünyadan ve listeden
+///        siler. Başka yerde silinmiş gövdelerin tutamakları da çıkarılır.
+void RemoveBodiesBelow(std::vector<Body>& bodies, float height);
 
 /// @brief Noktaların dışbükey zarfından poligon kurar.
 ///

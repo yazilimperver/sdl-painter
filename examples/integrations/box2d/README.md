@@ -73,8 +73,22 @@ with up to 200 random shapes. Bodies turn grey when they fall asleep.
 | P | Pause |
 | R | Rebuild the scene |
 
-In both examples the mouse wheel zooms at the cursor, dragging with the right
-button pans, and Esc quits.
+### `03_joints`
+
+Three scenes built from joints: pendulums (including a double one), a hanging
+bridge of 16 hinged planks, and a car with sprung, motor-driven wheels on
+hilly ground. The camera follows the car.
+
+| Input | Action |
+|---|---|
+| 1 / 2 / 3 | Pendulums / bridge / car |
+| Space | Bridge: drop a load |
+| Left / Right arrow | Car: drive; release to brake |
+| B, C, P, R | Same as in `02_shapes` |
+
+In every example the mouse wheel zooms at the cursor, dragging with the right
+button pans, and Esc quits. In `02_shapes` and `03_joints` you can also grab
+any dynamic body with the left button and drag it.
 
 ## How the two libraries meet
 
@@ -85,8 +99,11 @@ The shared code is in [`common/`](common/):
 | [`camera.h`](common/camera.h) | Box2D uses metres with y up, SDLPainter uses pixels with y down. The camera is the only place that converts, including the sign of angles. |
 | [`debug_draw.h`](common/debug_draw.h) | Connects the `b2DebugDraw` callbacks to `Painter` calls. |
 | [`world.h`](common/world.h), [`body.h`](common/body.h) | `World` owns the Box2D world (RAII). `Body` is a non-owning handle. `CreateBox`, `CreateCircle` and the others take small spec structs. |
+| [`joint.h`](common/joint.h) | `CreateHinge` and `CreateWheel`; the hinge takes one world-space pivot instead of two local anchors. |
+| [`mouse_dragger.h`](common/mouse_dragger.h) | Drags a body with a Box2D mouse joint (RAII). |
 | [`interpolation.h`](common/interpolation.h) | Blends two physics states for drawing. |
 | [`scene.h`](common/scene.h) | A selectable scene that owns its world. |
+| [`demo_app.h`](common/demo_app.h), [`scene_app.h`](common/scene_app.h) | Application bases: camera, input and on-screen text; scene list and debug drawing. |
 | [`system_font.h`](common/system_font.h) | Finds a system font for the on-screen text; without one the examples run without text. |
 
 Two choices worth copying:
@@ -102,5 +119,5 @@ Two choices worth copying:
 ## Tests
 
 `box2d_tests` covers the shared code (ownership, unit conversion, shape
-creation, interpolation) and opens no window. The repository's CI checks only
+creation, joints, dragging, interpolation) and opens no window. The repository's CI checks only
 the formatting of this directory; run the tests locally.

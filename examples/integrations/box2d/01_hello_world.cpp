@@ -1,39 +1,32 @@
 // Box2D + SDLPainter dizisi, örnek 01: hello world.
 // Bölüm 3: sabit adımlı fizik, ara değerli çizim, tıklayarak gövde ekleme ve
 // HUD. Bölüm 4: D tuşuyla Box2D'nin kendi çizimi (debug draw) üstüne.
-#include <sdl_painter/app/application.h>
-#include <sdl_painter/font.h>
-
+// Bölüm 6: kamera, fare ve HUD yazısı ortak DemoApp'te.
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <memory>
-#include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "body.h"
 #include "camera.h"
 #include "debug_draw.h"
+#include "demo_app.h"
 #include "interpolation.h"
-#include "system_font.h"
 #include "world.h"
 
 namespace sp = sdl_painter;
 
 namespace {
 
-constexpr sp::Color kBackground{24, 26, 33, 255};
 constexpr sp::Color kGridMinor{44, 48, 58, 255};
 constexpr sp::Color kGridMajor{70, 76, 90, 255};
 constexpr sp::Color kAxisX{200, 80, 80, 255};
 constexpr sp::Color kAxisY{80, 190, 100, 255};
 constexpr sp::Color kGround{96, 102, 116, 255};
 constexpr sp::Color kOutline{16, 18, 22, 255};
-constexpr sp::Color kHudText{220, 224, 232, 255};
 constexpr std::array kPalette{
     sp::Color{88, 166, 255, 255}, sp::Color{255, 166, 77, 255},
     sp::Color{126, 211, 129, 255}, sp::Color{237, 106, 126, 255},
@@ -57,9 +50,11 @@ struct BodyVisual {
   b2Transform previous{b2Transform_identity};  ///< Ara değer için.
 };
 
-class HelloWorldApp final : public sp::Application {
+class HelloWorldApp final : public sp_box2d::DemoApp {
  public:
-  using Application::Application;
+  HelloWorldApp()
+      : DemoApp(sp_box2d::MakeDemoConfig("Box2D + SDLPainter: 01 hello world"),
+                kInitialCamera) {}
 
  protected:
   // İki argümanlı OnRender'ı override ediyoruz; tek argümanlı taban sürüm
@@ -67,11 +62,8 @@ class HelloWorldApp final : public sp::Application {
   using Application::OnRender;
 
   bool OnInit() override {
-    if (const std::optional<std::string> path = sp_box2d::FindSystemFont()) {
-      auto font = std::make_shared<sp::Font>(*path, 16);
-      if (font->IsValid()) {
-        mFont = std::move(font);
-      }
+    if (!DemoApp::OnInit()) {
+      return false;
     }
     ResetScene();
     return true;
@@ -93,9 +85,7 @@ class HelloWorldApp final : public sp::Application {
   }
 
   void OnRender(sp::Painter& painter, float alpha) override {
-    mCamera.SetViewport(static_cast<float>(Width()),
-                        static_cast<float>(Height()));
-    painter.Clear(kBackground);
+    BeginFrame(painter);
     DrawGrid(painter);
     const float blend = mInterpolate ? alpha : 1.0F;
     for (const BodyVisual& visual : mVisuals) {
@@ -107,47 +97,18 @@ class HelloWorldApp final : public sp::Application {
       // gövdelerde iki çizim arasındaki küçük kayma bundandır.
       painter.Save();
       painter.SetOpacity(0.6F);
-      mDebugDraw.Draw(mWorld, painter, mCamera);
+      mDebugDraw.Draw(mWorld, painter, GetCamera());
       painter.Restore();
     }
-    DrawHud(painter);
+    DrawHud(painter, HudText());
   }
 
-  void OnMouseWheel(const sp::MouseWheelEvent& event) override {
-    // Bir tık %10 yakınlaştırır; imlecin altındaki nokta yerinde kalır.
-    mCamera.ZoomAt({event.mouse_x, event.mouse_y}, std::pow(1.1F, event.dy));
-  }
+  void OnPointerDown(b2Vec2 world) override { AddBodyAt(world); }
 
-  void OnMouseButtonDown(const sp::MouseButtonEvent& event) override {
-    if (event.button == sp::MouseButton::kLeft) {
-      AddBodyAt(mCamera.ScreenToWorld({event.x, event.y}));
-    } else if (event.button == sp::MouseButton::kRight) {
-      mPanning = true;
-    }
-  }
-
-  void OnMouseButtonUp(const sp::MouseButtonEvent& event) override {
-    if (event.button == sp::MouseButton::kRight) {
-      mPanning = false;
-    }
-  }
-
-  void OnMouseMove(const sp::MouseMoveEvent& event) override {
-    if (mPanning) {
-      mCamera.Pan(event.dx, event.dy);
-    }
-  }
-
-  void OnKeyDown(const sp::KeyEvent& event) override {
-    if (event.repeat) {
-      return;  // Basılı tutulan tuş aç/kapa ayarlarını sürekli çevirmesin.
-    }
-    switch (event.key) {
-      case sp::Key::kEscape:
-        Quit();
-        break;
+  void OnKeyPressed(sp::Key key) override {
+    switch (key) {
       case sp::Key::kR:
-        mCamera = kInitialCamera;
+        GetCamera() = kInitialCamera;
         ResetScene();
         break;
       case sp::Key::kSpace:
@@ -256,7 +217,7 @@ class HelloWorldApp final : public sp::Application {
                 float alpha) const {
     const b2Transform transform =
         sp_box2d::Interpolate(visual.previous, visual.body.Transform(), alpha);
-    const sp::Point center = mCamera.WorldToScreen(transform.p);
+    const sp::Point center = GetCamera().WorldToScreen(transform.p);
 
     painter.Save();
     painter.Translate(center.x, center.y);
@@ -265,25 +226,22 @@ class HelloWorldApp final : public sp::Application {
     painter.SetBrush(sp::Brush(visual.color));
     painter.SetPen(sp::Pen(kOutline, 1.0F));
     if (visual.shape == Shape::kCircle) {
-      const float radius = mCamera.ToPixels(visual.half_extents.x);
+      const float radius = GetCamera().ToPixels(visual.half_extents.x);
       painter.FillCircle(0.0F, 0.0F, radius);
       painter.DrawCircle(0.0F, 0.0F, radius);
       // Dönüş görünsün diye yerel x ekseni boyunca bir yarıçap.
       painter.DrawLine(0.0F, 0.0F, radius, 0.0F);
     } else {
-      const float w = mCamera.ToPixels(visual.half_extents.x);
-      const float h = mCamera.ToPixels(visual.half_extents.y);
+      const float w = GetCamera().ToPixels(visual.half_extents.x);
+      const float h = GetCamera().ToPixels(visual.half_extents.y);
       painter.FillRect(-w, -h, 2.0F * w, 2.0F * h);
       painter.DrawRect(-w, -h, 2.0F * w, 2.0F * h);
     }
     painter.Restore();
   }
 
-  void DrawHud(sp::Painter& painter) const {
-    if (!mFont) {
-      return;  // Font bulunamadıysa örnek metinsiz çalışır.
-    }
-    const std::string text = std::format(
+  [[nodiscard]] std::string HudText() const {
+    return std::format(
         "Gövde: {}   Adım: {}   {:.0f} FPS{}\n"
         "Eklenecek: {}   Ara değer: {}   Box2D çizimi: {}   {:.0f} "
         "piksel/metre\n"
@@ -292,30 +250,29 @@ class HelloWorldApp final : public sp::Application {
         mVisuals.size(), mStepCount, Fps(), mPaused ? "   DURAKLATILDI" : "",
         mTool == Shape::kBox ? "kutu" : "daire",
         mInterpolate ? "açık" : "kapalı", mShowDebugDraw ? "açık" : "kapalı",
-        mCamera.PixelsPerMeter());
-    painter.SetFont(mFont);
-    painter.SetPen(sp::Pen(kHudText));
-    painter.DrawText(12.0F, 24.0F, text);
+        GetCamera().PixelsPerMeter());
   }
 
   // Görünen dünya dikdörtgenini kaplayan 1 m'lik ızgara; her 5 m bir kalın
   // çizgi, eksenler renkli. Kalem kalınlıkları piksel: yakınlaştırınca
   // değişmez.
   void DrawGrid(sp::Painter& painter) const {
-    const float width = mCamera.ViewportWidth();
-    const float height = mCamera.ViewportHeight();
-    const b2Vec2 top_left = mCamera.ScreenToWorld({0.0F, 0.0F});
-    const b2Vec2 bottom_right = mCamera.ScreenToWorld({width, height});
+    const float width = GetCamera().ViewportWidth();
+    const float height = GetCamera().ViewportHeight();
+    const b2Vec2 top_left = GetCamera().ScreenToWorld({0.0F, 0.0F});
+    const b2Vec2 bottom_right = GetCamera().ScreenToWorld({width, height});
 
     for (auto x = static_cast<int>(std::floor(top_left.x));
          x <= static_cast<int>(std::ceil(bottom_right.x)); ++x) {
-      const float sx = mCamera.WorldToScreen({static_cast<float>(x), 0.0F}).x;
+      const float sx =
+          GetCamera().WorldToScreen({static_cast<float>(x), 0.0F}).x;
       painter.SetPen(LinePen(x, kAxisY));
       painter.DrawLine(sx, 0.0F, sx, height);
     }
     for (auto y = static_cast<int>(std::floor(bottom_right.y));
          y <= static_cast<int>(std::ceil(top_left.y)); ++y) {
-      const float sy = mCamera.WorldToScreen({0.0F, static_cast<float>(y)}).y;
+      const float sy =
+          GetCamera().WorldToScreen({0.0F, static_cast<float>(y)}).y;
       painter.SetPen(LinePen(y, kAxisX));
       painter.DrawLine(0.0F, sy, width, sy);
     }
@@ -332,13 +289,10 @@ class HelloWorldApp final : public sp::Application {
 
   sp_box2d::World mWorld;
   std::vector<BodyVisual> mVisuals;
-  sp_box2d::Camera mCamera{kInitialCamera};
   sp_box2d::DebugDraw mDebugDraw;
-  std::shared_ptr<sp::Font> mFont;  ///< Painter::SetFont paylaşılan ister.
   Shape mTool{Shape::kBox};
   std::size_t mNextColor{0};
   uint64_t mStepCount{0};
-  bool mPanning{false};
   bool mPaused{false};
   bool mInterpolate{true};
   bool mShowDebugDraw{false};
@@ -347,17 +301,6 @@ class HelloWorldApp final : public sp::Application {
 }  // namespace
 
 int main() {
-  // AppConfig'te designated initializer kullanılmıyor: stats_overlay_font
-  // alanının varsayılan ilklendiricisi olmadığı için GCC ve Clang -Wextra ile
-  // -Wmissing-field-initializers uyarısı verir. Alanların hepsinin varsayılanı
-  // var; yalnızca değişenleri atamak yeterli.
-  sp::AppConfig config;
-  config.title = "Box2D + SDLPainter: 01 hello world";
-  config.width = 1280;
-  config.height = 720;
-  // Fizik saniyede 60 sabit adım; çizim kare hızında, arada ara değerle.
-  config.timing = sp::TimingMode::kFixed;
-  config.fixed_update_hz = 60;
-  HelloWorldApp app(config);
+  HelloWorldApp app;
   return app.Run();
 }

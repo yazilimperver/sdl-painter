@@ -116,6 +116,41 @@ Body CreateChain(World& world, const ChainSpec& spec) {
   return Body{id};
 }
 
+std::optional<Body> FindDynamicBodyAt(const World& world, b2Vec2 point) {
+  struct Query {
+    b2Vec2 point;
+    std::optional<Body> found;
+  };
+  Query query{point, std::nullopt};
+  // Önce geniş aşama: noktanın çevresindeki küçük kutuya değen AABB'ler.
+  // Sonra şeklin kendisi. Geri çağrı false dönünce sorgu durur.
+  const b2Vec2 margin{0.001F, 0.001F};
+  const b2AABB box{b2Sub(point, margin), b2Add(point, margin)};
+  b2World_OverlapAABB(
+      world.Id(), box, b2DefaultQueryFilter(),
+      [](b2ShapeId shape, void* context) {
+        auto& q = *static_cast<Query*>(context);
+        const b2BodyId body = b2Shape_GetBody(shape);
+        if (b2Body_GetType(body) != b2_dynamicBody ||
+            !b2Shape_TestPoint(shape, q.point)) {
+          return true;
+        }
+        q.found = Body{body};
+        return false;
+      },
+      &query);
+  return query.found;
+}
+
+void RemoveBodiesBelow(std::vector<Body>& bodies, float height) {
+  for (Body& body : bodies) {
+    if (body.IsValid() && body.Position().y < height) {
+      body.Destroy();  // Tutamağı da null yapar.
+    }
+  }
+  std::erase_if(bodies, [](const Body& body) { return !body.IsValid(); });
+}
+
 std::optional<b2Polygon> MakeConvexPolygon(std::span<const b2Vec2> points,
                                            float radius) {
   // b2ComputeHull 8'den fazla noktada da boş zarf döner; std::span'in boyutu
