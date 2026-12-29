@@ -49,6 +49,11 @@ A ground, a pyramid of boxes and a bouncing ball. Physics runs at a fixed
 stays smooth at any frame rate. The shapes are drawn with ordinary `Painter`
 calls. **D** overlays Box2D's own debug drawing for comparison.
 
+Two on-screen lines explain what **I** and **D** currently do. With both on, a
+fast body shows two slightly offset outlines: the debug drawing is at the
+latest physics step, the interpolated one up to one step behind. Turn
+interpolation off and they coincide.
+
 | Input | Action |
 |---|---|
 | Left click | Add a body under the cursor |

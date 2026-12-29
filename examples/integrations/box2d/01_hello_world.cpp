@@ -246,11 +246,39 @@ class HelloWorldApp final : public sp_box2d::DemoApp {
         "Eklenecek: {}   Ara değer: {}   Box2D çizimi: {}   {:.0f} "
         "piksel/metre\n"
         "Sol tık: ekle   1/2: kutu/daire   Boşluk: duraklat   I: ara değer"
-        "   D: Box2D çizimi   R: sıfırla",
+        "   D: Box2D çizimi   R: sıfırla\n"
+        "\n{}\n{}",
         mVisuals.size(), mStepCount, Fps(), mPaused ? "   DURAKLATILDI" : "",
         mTool == Shape::kBox ? "kutu" : "daire",
         mInterpolate ? "açık" : "kapalı", mShowDebugDraw ? "açık" : "kapalı",
-        GetCamera().PixelsPerMeter());
+        GetCamera().PixelsPerMeter(), InterpolationNote(), DebugDrawNote());
+  }
+
+  /// I tuşunun o anki etkisini anlatan satır.
+  [[nodiscard]] const char* InterpolationNote() const {
+    if (mInterpolate) {
+      return "Ara değer açık: gövdeler son iki fizik adımının arasında "
+             "çizilir. Hareket akıcıdır, en çok bir adım (1/60 sn) geriden "
+             "gelir.";
+    }
+    return "Ara değer kapalı: gövdeler son fizik adımındaki yerinde çizilir. "
+           "60 Hz'ten hızlı ekranda hareket kesik kesik görünür.";
+  }
+
+  /// D tuşunun o anki etkisini anlatan satır.
+  [[nodiscard]] const char* DebugDrawNote() const {
+    if (!mShowDebugDraw) {
+      return "Box2D çizimi kapalı: yalnızca bizim Painter ile çizdiğimiz "
+             "şekiller görünür.";
+    }
+    if (mInterpolate) {
+      return "Box2D çizimi açık: motorun bildirdiği şekiller üstte (kenar "
+             "yeşil: sabit, pembe: hareketli, gri: uyuyan). Hızlı gövdedeki "
+             "kayma ara değerdendir, I ile kapat.";
+    }
+    return "Box2D çizimi açık: motorun bildirdiği şekiller üstte (kenar "
+           "yeşil: sabit, pembe: hareketli, gri: uyuyan). Ara değer kapalı "
+           "olduğu için iki çizim çakışır.";
   }
 
   // Görünen dünya dikdörtgenini kaplayan 1 m'lik ızgara; her 5 m bir kalın
