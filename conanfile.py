@@ -28,7 +28,7 @@ class SDLPainterConan(ConanFile):
     package_type = "library"
     settings = "os", "compiler", "build_type", "arch"
     exports_sources = (
-        "CMakeLists.txt", "cmake/*", "include/*", "src/*", "examples/*", "tests/*", "LICENSE",
+        "CMakeLists.txt", "cmake/*", "include/*", "src/*", "examples/*", "!examples/integrations/*", "tests/*", "LICENSE",
         # ImageLoadFile.LoadsProjectLogo testi kok dizindeki logoyu okuyor.
         "sdl-logo-small.png",
     )
