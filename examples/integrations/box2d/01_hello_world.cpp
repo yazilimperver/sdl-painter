@@ -1,5 +1,4 @@
 // Box2D + SDLPainter dizisi, örnek 01: hello world.
-// Bölüm 0: boş pencere. Bölüm 2'de kamera, bölüm 3'te fizik eklenir.
 #include <sdl_painter/app/application.h>
 
 namespace sp = sdl_painter;
